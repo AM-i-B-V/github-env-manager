@@ -13,6 +13,9 @@ class GitHubEnvManager {
     this.exportText = "";
     this.importTargets = [];
     this.importPreview = {};
+    // When true, the next compare-table render skips restoring the page scroll
+    // (set when opening a repo so the scroll-to-top is not undone).
+    this.skipScrollRestoreOnce = false;
     this.activeScopeTab = "repo"; // 'repo' | 'org'
     // Ref-count concurrent loads so overlapping showLoading(true)/false calls
     // can't leave the full-screen overlay stuck (which would block clicks).
@@ -531,8 +534,12 @@ class GitHubEnvManager {
     if (repoPagination) repoPagination.innerHTML = "";
     let html = "";
     for (let i = 0; i < count; i++) {
+      // Skeletons are placeholders only: keep them out of the clickable
+      // ".repo-card" contract (no click listener) and disable pointer events
+      // so a click landing during the load/search window is never silently
+      // swallowed by a non-interactive card.
       html += `
-        <div class="repo-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm animate-pulse">
+        <div class="repo-card-skeleton rounded-xl border border-slate-200 bg-white p-5 shadow-sm animate-pulse pointer-events-none">
           <div class="flex items-center justify-end">
             <div class="h-5 w-16 rounded-full bg-slate-100"></div>
           </div>
@@ -678,6 +685,11 @@ class GitHubEnvManager {
     this.importPreview = {};
 
     this.updateContext();
+    // The first compare-table render for this repo should NOT preserve the
+    // current scroll position (that behaviour is only for in-place edits). It
+    // would otherwise fight showMainContent()'s scroll-to-top and snap the page
+    // back down to the repo grid.
+    this.skipScrollRestoreOnce = true;
     this.loadEnvironments();
     this.showMainContent();
   }
@@ -750,6 +762,14 @@ class GitHubEnvManager {
     if (contextCards) {
       contextCards.classList.remove("hidden");
     }
+
+    // Scroll to the top of the page so the environment view is in view. Without
+    // this, selecting a repo after having scrolled down to the repo grid (e.g.
+    // via "Back to repositories") leaves the page parked on the grid, so the
+    // newly opened repo appears not to open even though its content is shown
+    // above. We scroll the window to the very top (rather than scrollIntoView on
+    // contextCards) so the sticky header can't cover the top of the content.
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Return to the repository list from the environment view.
@@ -771,11 +791,11 @@ class GitHubEnvManager {
     // clicking another repository after navigating back.
     this.hideLoadingOverlay();
 
-    // Bring the repository picker back into view.
-    const repoPicker = document.getElementById("repoPicker");
-    if (repoPicker) {
-      repoPicker.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    // Bring the repository picker back into view. With the environment view
+    // hidden, the picker is the first thing in <main>, so scrolling the window
+    // to the top puts it right below the sticky header (which scrollIntoView
+    // with block:"start" would otherwise partly hide behind that header).
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   // Order environments by deployment pipeline (dev -> acc -> prd). Anything
@@ -1655,7 +1675,14 @@ class GitHubEnvManager {
       .forEach((el, i) => {
         if (savedScrolls[i] != null) el.scrollTop = savedScrolls[i];
       });
-    window.scrollTo(window.scrollX, pageScrollY);
+    // Preserve the page scroll on ordinary re-renders (e.g. editing a value),
+    // but skip it for the first render after opening a repo so we don't undo
+    // showMainContent()'s scroll-to-top.
+    if (this.skipScrollRestoreOnce) {
+      this.skipScrollRestoreOnce = false;
+    } else {
+      window.scrollTo(window.scrollX, pageScrollY);
+    }
   }
 
   // Attach delegated click/change handlers for the comparison table. Values

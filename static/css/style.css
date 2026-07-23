@@ -11,12 +11,12 @@
 
 /* Root Variables for Consistent Theming */
 :root {
-  /* Color Palette — AMI brand red (AM-i-B-V) */
-  --primary-50: #fef2f2;
-  --primary-100: #fee2e2;
-  --primary-500: #ec1d24; /* AMI bright brand red */
-  --primary-600: #b91c1c; /* AMI UI red */
-  --primary-700: #7f1d1d; /* AMI hover red */
+  /* Color Palette — AMI brand red (AM-i-B-V), softened for reduced glare */
+  --primary-50: #fdf3f3;
+  --primary-100: #fbe3e4;
+  --primary-500: #d13640; /* AMI brand red (muted, less neon) */
+  --primary-600: #a52834; /* AMI UI red (softer) */
+  --primary-700: #7c1f27; /* AMI hover red */
 
   --gray-50: #f8fafc;
   --gray-100: #f1f5f9;
@@ -552,10 +552,10 @@ tr:hover .cmp-cell-actions {
   cursor: pointer;
 }
 .cmp-select-delete {
-  color: #b91c1c;
+  color: var(--ami-red-600);
 }
 .dark .cmp-select-delete {
-  color: #f87171 !important;
+  color: var(--ami-red-600) !important;
 }
 
 /* Partial rows: subtle highlight + dot indicator */
@@ -1228,18 +1228,18 @@ html {
    Loaded after Tailwind, so these win by source order.
    ============================================================ */
 
-/* AMI red scale (aligns with atelier design tokens) */
+/* AMI red scale (aligns with atelier design tokens), softened for reduced glare */
 :root {
-  --ami-red-50: #fef2f2;
-  --ami-red-100: #fee2e2;
-  --ami-red-200: #fecaca;
-  --ami-red-500: #ec1d24; /* bright brand red */
-  --ami-red-600: #b91c1c; /* UI red */
-  --ami-red-700: #991b1b;
-  --ami-red-800: #7f1d1d;
-  --ami-red-900: #7f1d1d;
-  --ami-ring: rgba(185, 28, 28, 0.25);
-  --ami-ring-soft: rgba(185, 28, 28, 0.15);
+  --ami-red-50: #fdf3f3;
+  --ami-red-100: #fbe3e4;
+  --ami-red-200: #f3c9cc;
+  --ami-red-500: #d13640; /* brand red (muted) */
+  --ami-red-600: #a52834; /* UI red (softer) */
+  --ami-red-700: #8f232e;
+  --ami-red-800: #7c1f27;
+  --ami-red-900: #7c1f27;
+  --ami-ring: rgba(165, 40, 52, 0.22);
+  --ami-ring-soft: rgba(165, 40, 52, 0.13);
 }
 
 /* --- Text --- */
@@ -1340,23 +1340,23 @@ html {
   --gray-800: #e6eaf5;
   --gray-900: #eef1ff;
 
-  /* AMI red brightened for dark contrast */
-  --primary-50: rgba(255, 61, 68, 0.12);
-  --primary-100: rgba(255, 61, 68, 0.2);
-  --primary-500: #ff3d44;
-  --primary-600: #ff3d44;
-  --primary-700: #ff6b70;
+  /* AMI red for dark contrast — softened to reduce glare */
+  --primary-50: rgba(232, 106, 112, 0.1);
+  --primary-100: rgba(232, 106, 112, 0.18);
+  --primary-500: #e86a70;
+  --primary-600: #e86a70;
+  --primary-700: #f0928f;
 
-  --ami-red-50: rgba(255, 61, 68, 0.12);
-  --ami-red-100: rgba(255, 61, 68, 0.2);
-  --ami-red-200: rgba(255, 61, 68, 0.32);
-  --ami-red-500: #ff3d44;
-  --ami-red-600: #ff3d44;
-  --ami-red-700: #ff6b70;
-  --ami-red-800: #ff8a8e;
-  --ami-red-900: #ff8a8e;
-  --ami-ring: rgba(255, 61, 68, 0.35);
-  --ami-ring-soft: rgba(255, 61, 68, 0.22);
+  --ami-red-50: rgba(232, 106, 112, 0.1);
+  --ami-red-100: rgba(232, 106, 112, 0.18);
+  --ami-red-200: rgba(232, 106, 112, 0.28);
+  --ami-red-500: #e86a70;
+  --ami-red-600: #e86a70;
+  --ami-red-700: #f0928f;
+  --ami-red-800: #f5b0ad;
+  --ami-red-900: #f5b0ad;
+  --ami-ring: rgba(232, 106, 112, 0.3);
+  --ami-ring-soft: rgba(232, 106, 112, 0.18);
 }
 
 /* Page background */
@@ -1485,6 +1485,13 @@ html {
   min-height: 148px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
     0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+/* Loading placeholders: same footprint as a real card, but never clickable
+   so a mistimed click can't be swallowed by a non-interactive skeleton. */
+.repo-card-skeleton {
+  min-height: 148px;
+  pointer-events: none;
 }
 .repo-card:hover {
   border-color: var(--primary-500) !important;
