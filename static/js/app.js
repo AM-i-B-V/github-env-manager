@@ -19,8 +19,47 @@ class GitHubEnvManager {
   }
 
   init() {
+    this.initTheme();
     this.bindEvents();
     this.checkAuthStatus();
+  }
+
+  // Theme (light/dark) — persisted in localStorage. The initial class is
+  // applied by an inline script in <head> to avoid a flash; here we just
+  // sync the toggle button's icon and keep the value consistent.
+  initTheme() {
+    let theme = "light";
+    try {
+      const saved = localStorage.getItem("theme");
+      const prefersDark =
+        window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches;
+      theme = saved || (prefersDark ? "dark" : "light");
+    } catch (e) {
+      /* localStorage unavailable */
+    }
+    this.applyTheme(theme);
+  }
+
+  applyTheme(theme) {
+    const isDark = theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    try {
+      localStorage.setItem("theme", isDark ? "dark" : "light");
+    } catch (e) {
+      /* ignore */
+    }
+    const btn = document.getElementById("themeToggle");
+    if (btn) {
+      const icon = btn.querySelector("i");
+      if (icon) icon.className = isDark ? "fas fa-sun text-sm" : "fas fa-moon text-sm";
+      btn.title = isDark ? "Switch to light theme" : "Switch to dark theme";
+    }
+  }
+
+  toggleTheme() {
+    const isDark = document.documentElement.classList.contains("dark");
+    this.applyTheme(isDark ? "light" : "dark");
   }
 
   bindEvents() {
@@ -31,6 +70,11 @@ class GitHubEnvManager {
     document
       .getElementById("logoutBtn")
       .addEventListener("click", () => this.logout());
+
+    // Theme toggle
+    const themeToggle = document.getElementById("themeToggle");
+    if (themeToggle)
+      themeToggle.addEventListener("click", () => this.toggleTheme());
 
     // Repository management
     document
@@ -49,6 +93,23 @@ class GitHubEnvManager {
     document
       .getElementById("refreshBtn")
       .addEventListener("click", () => this.refreshMeta());
+
+    // Open the Add New / Export-Import panels (now modals) from the header.
+    const openAddKeyBtn = document.getElementById("openAddKeyBtn");
+    if (openAddKeyBtn)
+      openAddKeyBtn.addEventListener("click", () => this.showAddKeyModal());
+    const openExportImportBtn = document.getElementById("openExportImportBtn");
+    if (openExportImportBtn)
+      openExportImportBtn.addEventListener("click", () =>
+        this.showExportImportModal()
+      );
+
+    // Back to repository list
+    const backToReposBtn = document.getElementById("backToReposBtn");
+    if (backToReposBtn)
+      backToReposBtn.addEventListener("click", () =>
+        this.backToRepositories()
+      );
 
     // Add key form
     document
@@ -124,9 +185,13 @@ class GitHubEnvManager {
     }
 
     this.showAuthSection();
+
+    // No valid token on page load — prompt the user to connect right away.
+    this.showTokenModal();
   }
 
   async loadRepositories(page = 1) {
+    this.renderRepoSkeleton();
     try {
       const response = await fetch(`/api/repos?page=${page}&per_page=25`, {
         headers: {
@@ -164,10 +229,15 @@ class GitHubEnvManager {
   }
 
   showRepositorySection() {
-    // The repoPicker is already visible by default, just ensure mainContent is hidden
+    // The repoPicker is already visible by default, just ensure mainContent
+    // and the context cards (only relevant with a selected repo) are hidden.
     const mainContent = document.getElementById("mainContent");
     if (mainContent) {
       mainContent.classList.add("hidden");
+    }
+    const contextCards = document.getElementById("contextCards");
+    if (contextCards) {
+      contextCards.classList.add("hidden");
     }
   }
 
@@ -183,6 +253,31 @@ class GitHubEnvManager {
   closeTokenModal() {
     document.getElementById("tokenModal").classList.add("hidden");
     document.getElementById("tokenInput").value = "";
+  }
+
+  showAddKeyModal() {
+    // Pre-select the currently compared envs as a sensible default, then let
+    // the user adjust the target environments right inside the modal.
+    if (this.targetEnvs.length === 0 && this.selectedEnvs.length > 0) {
+      this.targetEnvs = this.selectedEnvs.filter((env) =>
+        this.envs.includes(env)
+      );
+    }
+    this.renderTargetEnvs();
+    document.getElementById("addKeyModal").classList.remove("hidden");
+    document.getElementById("newKey").focus();
+  }
+
+  closeAddKeyModal() {
+    document.getElementById("addKeyModal").classList.add("hidden");
+  }
+
+  showExportImportModal() {
+    document.getElementById("exportImportModal").classList.remove("hidden");
+  }
+
+  closeExportImportModal() {
+    document.getElementById("exportImportModal").classList.add("hidden");
   }
 
   showCreateEnvModal() {
@@ -358,11 +453,14 @@ class GitHubEnvManager {
     if (userInfo) userInfo.classList.add("hidden");
     if (authBtn) authBtn.classList.remove("hidden");
     if (mainContent) mainContent.classList.add("hidden");
+    const contextCards = document.getElementById("contextCards");
+    if (contextCards) contextCards.classList.add("hidden");
   }
 
   async searchRepositories(page = 1) {
     const query = document.getElementById("repoSearch").value;
     this.showLoading(true);
+    this.renderRepoSkeleton();
 
     try {
       const response = await fetch(
@@ -418,10 +516,39 @@ class GitHubEnvManager {
     }
   }
 
+  // Show placeholder repo cards while the real list is being fetched, so the
+  // area doesn't sit blank on initial load / search.
+  renderRepoSkeleton(count = 12) {
+    const repoList = document.getElementById("repoList");
+    if (!repoList) return;
+    // Clear any prior banner/pagination so the skeleton grid stands alone.
+    const repoMeta = document.getElementById("repoMeta");
+    const repoPagination = document.getElementById("repoPagination");
+    if (repoMeta) repoMeta.innerHTML = "";
+    if (repoPagination) repoPagination.innerHTML = "";
+    let html = "";
+    for (let i = 0; i < count; i++) {
+      html += `
+        <div class="repo-card rounded-xl border border-slate-200 bg-white p-5 shadow-sm animate-pulse">
+          <div class="flex items-center justify-end">
+            <div class="h-5 w-16 rounded-full bg-slate-100"></div>
+          </div>
+          <div class="h-4 w-2/3 rounded bg-slate-200 mt-3"></div>
+          <div class="h-3 w-4/5 rounded bg-slate-100 mt-2"></div>
+          <div class="h-3 w-1/3 rounded bg-slate-100 mt-3"></div>
+        </div>`;
+    }
+    repoList.innerHTML = html;
+  }
+
   renderRepositoryList(repos, pagination = null) {
     const repoList = document.getElementById("repoList");
+    const repoMeta = document.getElementById("repoMeta");
+    const repoPagination = document.getElementById("repoPagination");
     const query = document.getElementById("repoSearch").value;
     repoList.innerHTML = "";
+    if (repoMeta) repoMeta.innerHTML = "";
+    if (repoPagination) repoPagination.innerHTML = "";
 
     if (repos.length === 0) {
       repoList.innerHTML = `
@@ -443,37 +570,47 @@ class GitHubEnvManager {
       return;
     }
 
-    // Add a note about pagination
-    if (!pagination || pagination.page === 1) {
-      const noteDiv = document.createElement("div");
-      noteDiv.className =
-        "col-span-full mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg";
-      noteDiv.innerHTML = `
+    // Add a note about pagination — placed above the grid so the card grid
+    // itself stays a clean, uniform layout (matching the loading skeleton).
+    if (repoMeta && (!pagination || pagination.page === 1)) {
+      repoMeta.className = "mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg";
+      repoMeta.innerHTML = `
         <div class="text-sm text-blue-800">
           <i class="fas fa-info-circle mr-2"></i>
           Showing up to 25 repositories per page. Use pagination controls below to browse more repositories.
         </div>
       `;
-      repoList.appendChild(noteDiv);
     }
 
     repos.forEach((repo) => {
       const button = document.createElement("button");
       button.className =
-        "flex items-center justify-between rounded-xl border p-3 text-left hover:bg-neutral-50";
+        "repo-card flex flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-all";
 
-      const visibilityIcon = repo.private ? "🔒" : "🌐";
       const description = repo.description || "No description";
+      const visLabel = repo.private ? "Private" : "Public";
+      const visIcon = repo.private ? "fa-lock" : "fa-globe";
+
+      // Drop the default owner prefix (same for every repo) and show just the
+      // repo name; keep "owner/name" for repos from any other owner.
+      const owner = repo.owner.login || repo.owner;
+      const displayName =
+        owner === "AM-i-B-V" ? repo.name : `${owner}/${repo.name}`;
+
+      // Escape untrusted GitHub-sourced values before HTML interpolation.
+      const safeName = this.escapeHtml(displayName);
+      const safeDescription = this.escapeHtml(description);
 
       button.innerHTML = `
-        <div class="flex-1">
-          <div class="flex items-center gap-2">
-            <div class="text-sm font-semibold">${
-              repo.owner.login || repo.owner
-            }/${repo.name}</div>
-            <span class="text-xs">${visibilityIcon}</span>
-          </div>
-          <div class="text-xs text-neutral-500 mt-1">${description}</div>
+        <div class="flex items-center justify-end">
+          <span class="repo-card-badge shrink-0">
+            <i class="fas ${visIcon} text-[10px]"></i>${visLabel}
+          </span>
+        </div>
+        <div class="mt-3 text-base font-bold text-slate-900 truncate" title="${safeName}">${safeName}</div>
+        <div class="mt-1 text-xs text-slate-500 line-clamp-2">${safeDescription}</div>
+        <div class="repo-card-cta mt-3 flex items-center gap-1 text-xs font-medium">
+          Manage environments <i class="fas fa-arrow-right text-[10px]"></i>
         </div>
       `;
 
@@ -481,11 +618,11 @@ class GitHubEnvManager {
       repoList.appendChild(button);
     });
 
-    // Add pagination controls if pagination info is available
-    if (pagination) {
+    // Add pagination controls below the grid (outside it) if available.
+    if (pagination && repoPagination) {
       const paginationDiv = document.createElement("div");
       paginationDiv.className =
-        "col-span-full flex items-center justify-between mt-6 p-4 bg-slate-50 rounded-lg";
+        "flex items-center justify-between mt-6 p-4 bg-slate-50 rounded-lg";
 
       const infoText = document.createElement("div");
       infoText.className = "text-sm text-slate-600";
@@ -523,7 +660,7 @@ class GitHubEnvManager {
 
       paginationDiv.appendChild(infoText);
       paginationDiv.appendChild(controlsDiv);
-      repoList.appendChild(paginationDiv);
+      repoPagination.appendChild(paginationDiv);
     }
   }
 
@@ -563,7 +700,7 @@ class GitHubEnvManager {
     }
 
     document.getElementById("envContext").textContent = this.selectedEnvs.length
-      ? this.selectedEnvs.join(" · ")
+      ? this.selectedEnvs.map((env) => this.envDisplayName(env)).join(" · ")
       : "No environments selected";
 
     this.updateStatsCard();
@@ -605,6 +742,51 @@ class GitHubEnvManager {
     if (mainContent) {
       mainContent.classList.remove("hidden");
     }
+    // Context cards are only meaningful once a repo is selected.
+    const contextCards = document.getElementById("contextCards");
+    if (contextCards) {
+      contextCards.classList.remove("hidden");
+    }
+  }
+
+  // Return to the repository list from the environment view.
+  backToRepositories() {
+    // Reset the selected repo and its derived state.
+    this.ownerRepo = { owner: "", name: "" };
+    this.selectedEnvs = [];
+    this.targetEnvs = [];
+    this.envs = [];
+    this.metas = {};
+    this.importTargets = [];
+    this.exportText = "";
+    this.importPreview = {};
+
+    this.updateContext();
+    this.showRepositorySection();
+
+    // Bring the repository picker back into view.
+    const repoPicker = document.getElementById("repoPicker");
+    if (repoPicker) {
+      repoPicker.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  // Order environments by deployment pipeline (dev -> acc -> prd). Anything
+  // that isn't a known pipeline stage falls back to alphabetical, and system
+  // environments (e.g. github-pages) are pushed to the end.
+  sortEnvs(envs) {
+    const order = ["dev", "acc", "prd"];
+    const rank = (env) => {
+      if (this.isSystemEnv(env)) return 1000;
+      const idx = order.indexOf(env.toLowerCase());
+      return idx === -1 ? 100 : idx;
+    };
+    return [...envs].sort((a, b) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      return a.localeCompare(b);
+    });
   }
 
   async loadEnvironments() {
@@ -621,7 +803,7 @@ class GitHubEnvManager {
         }
       );
       if (response.ok) {
-        this.envs = await response.json();
+        this.envs = this.sortEnvs(await response.json());
         this.selectedEnvs = []; // Start with no environments selected
         this.importTargets = this.envs;
         this.renderEnvironmentPicker();
@@ -677,7 +859,9 @@ class GitHubEnvManager {
       `;
     } else {
       const selectedCount = this.selectedEnvs.length;
-      const totalCount = this.envs.length;
+      const totalCount = this.envs.filter(
+        (env) => !this.isSystemEnv(env)
+      ).length;
       controlSection.innerHTML = `
         <div class="flex items-center justify-between">
           <div class="flex-1">
@@ -698,53 +882,94 @@ class GitHubEnvManager {
 
     envPicker.appendChild(controlSection);
 
-    // Environment buttons
+    // Split system environments (e.g. github-pages) from regular deployment
+    // environments so they render in their own group, not mixed in.
+    const deployEnvs = this.envs.filter((env) => !this.isSystemEnv(env));
+    const systemEnvs = this.envs.filter((env) => this.isSystemEnv(env));
+
+    // Regular deployment environments
     const envButtonsSection = document.createElement("div");
     envButtonsSection.className =
       "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3";
-
-    this.envs.forEach((env) => {
-      const button = document.createElement("button");
-      button.type = "button"; // Prevent form submission
-      button.className = `flex items-center justify-between rounded-xl border px-4 py-3 text-sm cursor-pointer hover:bg-neutral-50 transition-all duration-200 ${
-        this.selectedEnvs.includes(env)
-          ? "bg-blue-600 text-white border-blue-600 shadow-md"
-          : "bg-white border-gray-300 hover:border-gray-400"
-      }`;
-      button.innerHTML = `
-        <div class="flex items-center gap-3">
-          <i class="fas ${
-            this.selectedEnvs.includes(env) ? "fa-check-circle" : "fa-circle"
-          } text-sm"></i>
-          <span class="font-medium">${env}</span>
-        </div>
-        <div class="text-xs opacity-75">
-          ${this.selectedEnvs.includes(env) ? "Selected" : "Click to select"}
-        </div>
-      `;
-
-      button.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        console.log(
-          "Environment clicked:",
-          env,
-          "Current selected:",
-          this.selectedEnvs
-        );
-
-        // Add a brief visual feedback
-        button.style.transform = "scale(0.98)";
-        setTimeout(() => {
-          button.style.transform = "";
-        }, 150);
-
-        this.toggleEnvironment(env);
-      });
-      envButtonsSection.appendChild(button);
+    deployEnvs.forEach((env) => {
+      envButtonsSection.appendChild(this.createEnvButton(env));
     });
-
     envPicker.appendChild(envButtonsSection);
+
+    // System environments (GitHub-managed), rendered separately
+    if (systemEnvs.length > 0) {
+      const divider = document.createElement("div");
+      divider.className = "mt-5 mb-2 flex items-center gap-2";
+      divider.innerHTML = `
+        <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <i class="fas fa-cog text-xs mr-1"></i>System environments
+        </span>
+        <span class="flex-1 h-px bg-slate-200"></span>
+      `;
+      envPicker.appendChild(divider);
+
+      const systemSection = document.createElement("div");
+      systemSection.className =
+        "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3";
+      systemEnvs.forEach((env) => {
+        systemSection.appendChild(this.createEnvButton(env, true));
+      });
+      envPicker.appendChild(systemSection);
+    }
+  }
+
+  // GitHub-managed environments that aren't user deployment targets.
+  isSystemEnv(env) {
+    return env === "github-pages";
+  }
+
+  // Human-friendly display name for a known environment slug. The underlying
+  // value (used for selection/API calls) stays the raw slug; this only affects
+  // what the user sees.
+  envDisplayName(env) {
+    const names = {
+      dev: "Development",
+      acc: "Acceptance",
+      prd: "Production",
+    };
+    return names[String(env).toLowerCase()] || env;
+  }
+
+  // Build a single selectable environment button for the picker.
+  createEnvButton(env, isSystem = false) {
+    const selected = this.selectedEnvs.includes(env);
+    const button = document.createElement("button");
+    button.type = "button"; // Prevent form submission
+    button.className = `flex items-center justify-between rounded-xl border px-4 py-3 text-sm cursor-pointer hover:bg-neutral-50 transition-all duration-200 ${
+      selected
+        ? "bg-blue-600 text-white border-blue-600 shadow-md"
+        : "bg-white border-gray-300 hover:border-gray-400"
+    }`;
+    button.innerHTML = `
+      <div class="flex items-center gap-3">
+        <i class="fas ${
+          selected ? "fa-check-circle" : isSystem ? "fa-cog" : "fa-circle"
+        } text-sm"></i>
+        <span class="font-medium">${this.envDisplayName(env)}</span>
+      </div>
+      <div class="text-xs opacity-75">
+        ${selected ? "Selected" : "Click to select"}
+      </div>
+    `;
+
+    button.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      // Add a brief visual feedback
+      button.style.transform = "scale(0.98)";
+      setTimeout(() => {
+        button.style.transform = "";
+      }, 150);
+
+      this.toggleEnvironment(env);
+    });
+    return button;
   }
 
   toggleEnvironment(env) {
@@ -778,7 +1003,9 @@ class GitHubEnvManager {
   }
 
   selectAllEnvironments() {
-    this.selectedEnvs = [...this.envs];
+    // "Select All" targets deployment environments only; system
+    // environments (e.g. github-pages) stay individually selectable.
+    this.selectedEnvs = this.envs.filter((env) => !this.isSystemEnv(env));
     this.renderEnvironmentPicker();
     this.renderTargetEnvs();
     this.renderExportButtons();
@@ -800,17 +1027,19 @@ class GitHubEnvManager {
     const targetEnvs = document.getElementById("targetEnvs");
     targetEnvs.innerHTML = "";
 
-    if (this.selectedEnvs.length === 0) {
+    // Let the user pick target environments directly here (in the Add modal),
+    // independent of the main compare selection. Show every available env.
+    if (this.envs.length === 0) {
       targetEnvs.innerHTML = `
         <div class="p-3 text-center text-neutral-500 bg-neutral-50 rounded-lg border border-neutral-200">
           <i class="fas fa-info-circle text-neutral-400 mb-1"></i>
-          <div class="text-xs">Select environments first to add variables/secrets</div>
+          <div class="text-xs">No environments available for this repository</div>
         </div>
       `;
       return;
     }
 
-    this.selectedEnvs.forEach((env) => {
+    this.envs.forEach((env) => {
       const label = document.createElement("label");
       label.className = `flex items-center justify-between rounded-lg border px-4 py-3 text-sm cursor-pointer hover:bg-neutral-50 transition-all duration-200 ${
         this.targetEnvs.includes(env)
@@ -822,7 +1051,7 @@ class GitHubEnvManager {
           <input type="checkbox" ${
             this.targetEnvs.includes(env) ? "checked" : ""
           } class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500">
-          <span class="font-medium">${env}</span>
+          <span class="font-medium">${this.envDisplayName(env)}</span>
         </div>
         <div class="text-xs opacity-75">
           ${this.targetEnvs.includes(env) ? "Selected" : "Click to select"}
@@ -860,7 +1089,7 @@ class GitHubEnvManager {
           <input type="checkbox" ${
             this.importTargets.includes(env) ? "checked" : ""
           } class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500">
-          <span class="font-medium">${env}</span>
+          <span class="font-medium">${this.envDisplayName(env)}</span>
         </div>
         <div class="text-xs opacity-75">
           ${this.importTargets.includes(env) ? "Selected" : "Click to select"}
@@ -1165,8 +1394,48 @@ class GitHubEnvManager {
     repoTable.innerHTML = html;
   }
 
+  // Per-row actions. Two labeled dropdowns whose collapsed label states the
+  // action, and whose options read as full sentences so the effect is clear:
+  //   "Copy from <env> to envs missing it" -> syncFrom(env, key)
+  //   "Delete from <env>"                  -> deleteIn(env, key)
+  // syncFrom only copies to environments where the key is absent, so the
+  // option text reflects that "copy-if-missing" behavior.
+  renderActionsCell(key) {
+    const dKey = this.escapeHtml(key);
+    const syncOptions = this.selectedEnvs
+      .map(
+        (env) =>
+          `<option value="${this.escapeHtml(env)}">Copy from ${this.envDisplayName(env)} to envs missing it</option>`
+      )
+      .join("");
+    const deleteOptions = this.selectedEnvs
+      .map(
+        (env) =>
+          `<option value="${this.escapeHtml(env)}">Delete from ${this.envDisplayName(env)}</option>`
+      )
+      .join("");
+    let cell = '<td class="cmp-actions">';
+    cell += '<div class="cmp-actions-row">';
+    cell += `<select data-action="sync" data-key="${dKey}" class="cmp-select cmp-select-sync" title="Copy this key's value from one environment to any others where it's missing">`;
+    cell += '<option value="">↔ Sync…</option>';
+    cell += syncOptions;
+    cell += "</select>";
+    cell += `<select data-action="delete" data-key="${dKey}" class="cmp-select cmp-select-delete" title="Delete this key from an environment">`;
+    cell += '<option value="">🗑 Delete…</option>';
+    cell += deleteOptions;
+    cell += "</select>";
+    cell += "</div></td>";
+    return cell;
+  }
+
   renderCompareTable() {
     const compareTable = document.getElementById("compareTable");
+
+    // Preserve scroll positions so edits don't jump the user back to the top.
+    const pageScrollY = window.scrollY;
+    const savedScrolls = Array.from(
+      compareTable.querySelectorAll(".table-container")
+    ).map((el) => el.scrollTop);
 
     if (this.selectedEnvs.length === 0) {
       compareTable.innerHTML = `
@@ -1193,11 +1462,17 @@ class GitHubEnvManager {
     });
 
     const keys = this.unionKeys();
-    const variableKeys = keys.filter((key) =>
-      Object.values(this.metas).some((meta) => key in meta.variables)
+    const variableKeys = this.sortKeysByCompleteness(
+      keys.filter((key) =>
+        Object.values(this.metas).some((meta) => key in meta.variables)
+      ),
+      "variables"
     );
-    const secretKeys = keys.filter((key) =>
-      Object.values(this.metas).some((meta) => key in meta.secrets)
+    const secretKeys = this.sortKeysByCompleteness(
+      keys.filter((key) =>
+        Object.values(this.metas).some((meta) => key in meta.secrets)
+      ),
+      "secrets"
     );
 
     let html = '<div class="space-y-6">';
@@ -1214,74 +1489,62 @@ class GitHubEnvManager {
             <p class="text-xs text-blue-700 mt-1">Environment variables for your applications</p>
           </div>
           <div class="table-container overflow-x-auto max-h-96 overflow-y-auto">
-            <table class="w-full">
+            <table class="w-full cmp-table">
               <thead class="sticky top-0 bg-white">
                 <tr>
-                  <th class="text-left">Key</th>
+                  <th class="text-left cmp-key">Key</th>
                   ${this.selectedEnvs
                     .map(
                       (env) =>
-                        `<th class="text-left">${env} <span class="text-blue-600 font-normal">(${envCounts[env].variables})</span></th>`
+                        `<th class="text-left cmp-env">${this.envDisplayName(env)} <span class="text-blue-600 font-normal">(${envCounts[env].variables})</span></th>`
                     )
                     .join("")}
-                  <th class="text-left">Actions</th>
+                  <th class="text-left cmp-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
       `;
 
       variableKeys.forEach((key) => {
-        html += `<tr class="table-row-enter">`;
-        html += `<td class="font-mono text-sm font-medium text-slate-800">${key}</td>`;
+        const partial = this.isPartialKey(key, "variables");
+        html += `<tr class="table-row-enter${partial ? " cmp-row-partial" : ""}">`;
+        html += `<td class="font-mono text-sm font-medium text-slate-800 cmp-key">${
+          partial
+            ? '<span class="cmp-dot" title="Set in some environments but missing in others"></span>'
+            : ""
+        }${key}</td>`;
 
         this.selectedEnvs.forEach((env) => {
           const meta = this.metas[env] || { variables: {}, secrets: {} };
           const hasVariable = key in meta.variables;
 
-          html += `<td>`;
+          html += `<td class="cmp-env">`;
           if (hasVariable) {
-            html += `<div class="flex items-center gap-2">
-              <code class="px-2 py-1 bg-slate-100 text-slate-800 rounded text-xs flex-1">${
-                meta.variables[key]
-              }</code>
-              <button class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors" 
-                      onclick="app.copyToClipboard('${meta.variables[
-                        key
-                      ].replace(/'/g, "\\'")}')" 
-                      title="Copy value">
-                <i class="fas fa-copy text-xs"></i>
-              </button>
-              <button class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors" 
-                      onclick="app.editKey('${env}', '${key}', 'variable', '${meta.variables[
-              key
-            ].replace(/'/g, "\\'")}')" 
-                      title="Edit variable">
-                <i class="fas fa-edit text-xs"></i>
-              </button>
+            const attrVal = this.escapeHtml(meta.variables[key]);
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
+            html += `<div class="cmp-cell">
+              <code class="cmp-val" title="${attrVal}">${attrVal}</code>
+              <div class="cmp-cell-actions">
+                <button class="cmp-icon-btn" data-action="copy" data-value="${attrVal}" title="Copy value">
+                  <i class="fas fa-copy text-xs"></i>
+                </button>
+                <button class="cmp-icon-btn" data-action="edit" data-env="${dEnv}" data-key="${dKey}" data-type="variable" data-value="${attrVal}" title="Edit variable">
+                  <i class="fas fa-edit text-xs"></i>
+                </button>
+              </div>
             </div>`;
           } else {
-            html += `<button class="px-3 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors" onclick="app.addKeyHere('${env}', '${key}')">
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
+            html += `<button class="cmp-add-btn cmp-add-var" data-action="add" data-env="${dEnv}" data-key="${dKey}" title="Add ${dKey} to ${this.envDisplayName(env)}">
               <i class="fas fa-plus text-xs mr-1"></i>Add here
             </button>`;
           }
           html += "</td>";
         });
 
-        html += '<td class="min-w-32">';
-        html += '<div class="flex flex-col gap-2">';
-        html += `<select onchange="app.syncFrom(this.value, '${key}')" class="text-xs rounded-md border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 w-full">`;
-        html += '<option value="">Sync from…</option>';
-        this.selectedEnvs.forEach((env) => {
-          html += `<option value="${env}">${env}</option>`;
-        });
-        html += "</select>";
-        html += `<select onchange="app.deleteIn(this.value, '${key}')" class="text-xs rounded-md border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 w-full">`;
-        html += '<option value="">Delete in…</option>';
-        this.selectedEnvs.forEach((env) => {
-          html += `<option value="${env}">${env}</option>`;
-        });
-        html += "</select>";
-        html += "</div></td>";
+        html += this.renderActionsCell(key);
         html += "</tr>";
       });
 
@@ -1305,65 +1568,60 @@ class GitHubEnvManager {
             <p class="text-xs text-orange-700 mt-1">Encrypted secrets for secure deployment</p>
           </div>
           <div class="table-container overflow-x-auto max-h-96 overflow-y-auto">
-            <table class="w-full">
+            <table class="w-full cmp-table">
               <thead class="sticky top-0 bg-white">
                 <tr>
-                  <th class="text-left">Key</th>
+                  <th class="text-left cmp-key">Key</th>
                   ${this.selectedEnvs
                     .map(
                       (env) =>
-                        `<th class="text-left">${env} <span class="text-orange-600 font-normal">(${envCounts[env].secrets})</span></th>`
+                        `<th class="text-left cmp-env">${this.envDisplayName(env)} <span class="text-orange-600 font-normal">(${envCounts[env].secrets})</span></th>`
                     )
                     .join("")}
-                  <th class="text-left">Actions</th>
+                  <th class="text-left cmp-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
       `;
 
       secretKeys.forEach((key) => {
-        html += `<tr class="table-row-enter">`;
-        html += `<td class="font-mono text-sm font-medium text-slate-800">${key}</td>`;
+        const partial = this.isPartialKey(key, "secrets");
+        html += `<tr class="table-row-enter${partial ? " cmp-row-partial" : ""}">`;
+        html += `<td class="font-mono text-sm font-medium text-slate-800 cmp-key">${
+          partial
+            ? '<span class="cmp-dot" title="Set in some environments but missing in others"></span>'
+            : ""
+        }${key}</td>`;
 
         this.selectedEnvs.forEach((env) => {
           const meta = this.metas[env] || { variables: {}, secrets: {} };
           const hasSecret = key in meta.secrets;
 
-          html += `<td>`;
+          html += `<td class="cmp-env">`;
           if (hasSecret) {
-            html += `<div class="flex items-center gap-2">
-              <span class="inline-flex items-center px-2 py-1 bg-slate-100 text-slate-600 rounded text-xs font-mono flex-1">
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
+            html += `<div class="cmp-cell">
+              <span class="cmp-val cmp-secret">
                 <i class="fas fa-eye-slash text-xs mr-1"></i>••••••••
               </span>
-              <button class="p-1 text-slate-400 hover:text-orange-600 hover:bg-orange-50 rounded transition-colors" 
-                      onclick="app.editKey('${env}', '${key}', 'secret')" 
-                      title="Edit secret">
-                <i class="fas fa-edit text-xs"></i>
-              </button>
+              <div class="cmp-cell-actions">
+                <button class="cmp-icon-btn cmp-icon-btn-secret" data-action="edit" data-env="${dEnv}" data-key="${dKey}" data-type="secret" title="Edit secret">
+                  <i class="fas fa-edit text-xs"></i>
+                </button>
+              </div>
             </div>`;
           } else {
-            html += `<button class="px-3 py-1 rounded-md text-xs font-medium bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 transition-colors" onclick="app.addKeyHere('${env}', '${key}')">
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
+            html += `<button class="cmp-add-btn cmp-add-secret" data-action="add" data-env="${dEnv}" data-key="${dKey}" title="Add ${dKey} to ${this.envDisplayName(env)}">
               <i class="fas fa-plus text-xs mr-1"></i>Add here
             </button>`;
           }
           html += "</td>";
         });
 
-        html += '<td class="min-w-32">';
-        html += '<div class="flex flex-col gap-2">';
-        html += `<select onchange="app.syncFrom(this.value, '${key}')" class="text-xs rounded-md border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 w-full">`;
-        html += '<option value="">Sync from…</option>';
-        this.selectedEnvs.forEach((env) => {
-          html += `<option value="${env}">${env}</option>`;
-        });
-        html += "</select>";
-        html += `<select onchange="app.deleteIn(this.value, '${key}')" class="text-xs rounded-md border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 w-full">`;
-        html += '<option value="">Delete in…</option>';
-        this.selectedEnvs.forEach((env) => {
-          html += `<option value="${env}">${env}</option>`;
-        });
-        html += "</select>";
-        html += "</div></td>";
+        html += this.renderActionsCell(key);
         html += "</tr>";
       });
 
@@ -1377,6 +1635,56 @@ class GitHubEnvManager {
 
     html += "</div>";
     compareTable.innerHTML = html;
+
+    // Bind row actions via delegation using data-* attributes. This avoids
+    // building inline onclick handlers from untrusted key/value/env data,
+    // which is unsafe to escape correctly across HTML-attribute and
+    // JS-string contexts (XSS).
+    this.bindCompareTableActions(compareTable);
+
+    // Restore scroll positions captured before the re-render.
+    compareTable
+      .querySelectorAll(".table-container")
+      .forEach((el, i) => {
+        if (savedScrolls[i] != null) el.scrollTop = savedScrolls[i];
+      });
+    window.scrollTo(window.scrollX, pageScrollY);
+  }
+
+  // Attach delegated click/change handlers for the comparison table. Values
+  // are read from data-* attributes (the browser decodes them back to their
+  // raw form), so no manual escaping of the payload is required here.
+  bindCompareTableActions(compareTable) {
+    // The compareTable element persists across re-renders, so only bind once.
+    if (compareTable.dataset.actionsBound === "1") return;
+    compareTable.dataset.actionsBound = "1";
+
+    compareTable.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || !compareTable.contains(btn)) return;
+      const { action, env, key, type, value } = btn.dataset;
+      if (action === "copy") {
+        this.copyToClipboard(value);
+      } else if (action === "edit") {
+        this.editKey(env, key, type, value != null ? value : null);
+      } else if (action === "add") {
+        this.addKeyHere(env, key);
+      }
+    });
+
+    compareTable.addEventListener("change", (e) => {
+      const sel = e.target.closest("select[data-action]");
+      if (!sel || !compareTable.contains(sel)) return;
+      const { action, key } = sel.dataset;
+      const value = sel.value;
+      sel.selectedIndex = 0;
+      if (!value) return;
+      if (action === "sync") {
+        this.syncFrom(value, key);
+      } else if (action === "delete") {
+        this.deleteIn(value, key);
+      }
+    });
   }
 
   unionKeys() {
@@ -1401,6 +1709,41 @@ class GitHubEnvManager {
     });
 
     return [...variableKeys.sort(), ...secretKeys.sort()];
+  }
+
+  // A key is "partial" when it's present in some, but not all, selected
+  // environments (of the given type). These surface inconsistencies.
+  isPartialKey(key, type) {
+    const total = this.selectedEnvs.length;
+    if (total < 2) return false;
+    const present = this.selectedEnvs.filter((env) => {
+      const meta = this.metas[env] || { variables: {}, secrets: {} };
+      return key in meta[type];
+    }).length;
+    return present > 0 && present < total;
+  }
+
+  // Escape a value for safe insertion into HTML text/attributes.
+  escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // Reorder keys so that ones filled in some (but not all) selected
+  // environments appear first, surfacing inconsistencies. Keys present in
+  // every selected environment sort after. Original order is preserved
+  // within each group.
+  sortKeysByCompleteness(keys, type) {
+    return [...keys].sort((a, b) => {
+      const aPartial = this.isPartialKey(a, type);
+      const bPartial = this.isPartialKey(b, type);
+      if (aPartial === bPartial) return 0;
+      return aPartial ? -1 : 1;
+    });
   }
 
   async handleAddKey(e) {
@@ -1433,6 +1776,8 @@ class GitHubEnvManager {
       // Clear target environments selection
       this.targetEnvs = [];
       this.renderTargetEnvs();
+      // Close the Add New modal now that the key was created.
+      this.closeAddKeyModal();
     } catch (error) {
       this.showToast("Failed to create key", "error");
       console.error("Add key error:", error);
@@ -2087,6 +2432,14 @@ function closeTokenModal() {
 
 function closeCreateEnvModal() {
   app.closeCreateEnvModal();
+}
+
+function closeAddKeyModal() {
+  app.closeAddKeyModal();
+}
+
+function closeExportImportModal() {
+  app.closeExportImportModal();
 }
 
 // Initialize the application

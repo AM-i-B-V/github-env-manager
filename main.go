@@ -93,7 +93,7 @@ func startServer() {
 	// Serve the main page
 	router.GET("/", func(c *gin.Context) {
 		c.HTML(http.StatusOK, "index.html", gin.H{
-			"title": "GitHub Environment Manager",
+			"title": "AMI Vault",
 		})
 	})
 

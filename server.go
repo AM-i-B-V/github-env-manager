@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	urlpkg "net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -644,11 +645,13 @@ func getEnvironmentVariables(c *gin.Context) {
 	repo := c.Param("repo")
 	env := c.Param("env")
 
-	// Get all environment variables using pagination
+	// Get all environment variables using pagination.
+	// GitHub caps per_page at 30 for environment variables/secrets, so we
+	// paginate until we've collected total_count items.
 	var allVariables []Variable
 	page := 1
 	for {
-		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/variables?page=%d&per_page=100", owner, repo, env, page)
+		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/variables?page=%d&per_page=30", owner, repo, urlpkg.PathEscape(env), page)
 		req, err := http.NewRequest("GET", url, nil)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create request"})
@@ -677,7 +680,8 @@ func getEnvironmentVariables(c *gin.Context) {
 		}
 
 		var response struct {
-			Variables []struct {
+			TotalCount int `json:"total_count"`
+			Variables  []struct {
 				Name      string    `json:"name"`
 				Value     string    `json:"value"`
 				CreatedAt time.Time `json:"created_at"`
@@ -702,8 +706,10 @@ func getEnvironmentVariables(c *gin.Context) {
 			})
 		}
 
-		// Check if there are more pages (if we got less than 100 items, we're done)
-		if len(response.Variables) < 100 {
+		// Stop when we've collected everything reported by total_count, or when
+		// a page returns no items (guards against an inconsistent total_count).
+		if len(response.Variables) == 0 ||
+			(response.TotalCount > 0 && len(allVariables) >= response.TotalCount) {
 			break
 		}
 		page++
@@ -724,11 +730,13 @@ func getEnvironmentSecrets(c *gin.Context) {
 	repo := c.Param("repo")
 	env := c.Param("env")
 
-	// Get all environment secrets using pagination
+	// Get all environment secrets using pagination.
+	// GitHub caps per_page at 30 for environment variables/secrets, so we
+	// paginate until we've collected total_count items.
 	var allSecrets []Secret
 	page := 1
 	for {
-		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/secrets?page=%d&per_page=100", owner, repo, env, page)
+		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/secrets?page=%d&per_page=30", owner, repo, urlpkg.PathEscape(env), page)
 		req, err := http.NewRequest("GET", url, nil)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create request"})
@@ -757,7 +765,8 @@ func getEnvironmentSecrets(c *gin.Context) {
 		}
 
 		var response struct {
-			Secrets []struct {
+			TotalCount int `json:"total_count"`
+			Secrets    []struct {
 				Name      string    `json:"name"`
 				CreatedAt time.Time `json:"created_at"`
 				UpdatedAt time.Time `json:"updated_at"`
@@ -780,8 +789,10 @@ func getEnvironmentSecrets(c *gin.Context) {
 			})
 		}
 
-		// Check if there are more pages (if we got less than 100 items, we're done)
-		if len(response.Secrets) < 100 {
+		// Stop when we've collected everything reported by total_count, or when
+		// a page returns no items (guards against an inconsistent total_count).
+		if len(response.Secrets) == 0 ||
+			(response.TotalCount > 0 && len(allSecrets) >= response.TotalCount) {
 			break
 		}
 		page++

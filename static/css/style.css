@@ -11,13 +11,13 @@
 
 /* Root Variables for Consistent Theming */
 :root {
-  /* Color Palette */
-  --primary-50: #eff6ff;
-  --primary-100: #dbeafe;
-  --primary-500: #3b82f6;
-  --primary-600: #2563eb;
-  --primary-700: #1d4ed8;
-  
+  /* Color Palette — AMI brand red (AM-i-B-V) */
+  --primary-50: #fef2f2;
+  --primary-100: #fee2e2;
+  --primary-500: #ec1d24; /* AMI bright brand red */
+  --primary-600: #b91c1c; /* AMI UI red */
+  --primary-700: #7f1d1d; /* AMI hover red */
+
   --gray-50: #f8fafc;
   --gray-100: #f1f5f9;
   --gray-200: #e2e8f0;
@@ -50,9 +50,9 @@
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', 'Source Code Pro', monospace;
+  /* Typography — AMI brand fonts */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', 'Source Code Pro', monospace;
 }
 
 /* Base Styles */
@@ -108,6 +108,27 @@ body {
   backdrop-filter: blur(8px);
   position: relative;
   overflow: hidden;
+}
+
+/* Translucent frosted loading overlay */
+#loadingSpinner {
+  background: rgba(15, 23, 42, 0.28) !important;
+  backdrop-filter: blur(6px) saturate(120%);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+}
+#loadingSpinner > div > div {
+  background: rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--shadow-lg);
+}
+.dark #loadingSpinner {
+  background: rgba(2, 4, 10, 0.4) !important;
+}
+.dark #loadingSpinner > div > div {
+  background: rgba(22, 25, 37, 0.72) !important;
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 /* Modern Prompt Modal Enhancements */
@@ -377,6 +398,185 @@ tr:last-child td:last-child {
   font-size: 2rem;
   margin-bottom: var(--space-4);
   opacity: 0.5;
+}
+
+/* ===== Comparison table (env variables/secrets) ===== */
+.cmp-table {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Fixed layout lets columns share the available width and stay inside the
+   window rather than forcing horizontal scroll. Long values are truncated. */
+.cmp-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+/* Sticky first column so the Key stays visible when scrolling */
+.cmp-table th.cmp-key,
+.cmp-table td.cmp-key {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: white;
+  width: 22%;
+  min-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 1px 0 0 var(--gray-200);
+}
+.cmp-table thead th.cmp-key {
+  z-index: 15;
+  background: var(--gray-50);
+}
+.cmp-table tr:hover td.cmp-key {
+  background: var(--gray-50);
+}
+
+/* Environment value columns: flexible, share remaining width, truncate values */
+.cmp-table th.cmp-env,
+.cmp-table td.cmp-env {
+  min-width: 0;
+}
+
+/* Actions column: compact but wide enough for readable labels */
+.cmp-table th.cmp-actions,
+.cmp-table td.cmp-actions {
+  width: 128px;
+}
+
+/* Value cell layout: value grows, action buttons stay pinned on hover */
+.cmp-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cmp-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.35rem 0.55rem;
+  background: var(--gray-100);
+  color: var(--gray-800);
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+}
+.cmp-val.cmp-secret {
+  color: var(--gray-500);
+  letter-spacing: 0.05em;
+}
+.cmp-cell-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+tr:hover .cmp-cell-actions {
+  opacity: 1;
+}
+.cmp-icon-btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gray-400);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+.cmp-icon-btn:not(:disabled):hover {
+  color: var(--primary-600);
+  background: var(--primary-50);
+  transform: none;
+  box-shadow: none;
+}
+.cmp-icon-btn-secret:not(:disabled):hover {
+  color: #ea580c;
+  background: #fff7ed;
+}
+
+/* "Add here" button for missing values */
+.cmp-add-btn {
+  min-height: 32px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border-radius: var(--radius-md);
+  border: 1px dashed transparent;
+  box-shadow: none;
+}
+.cmp-add-btn:not(:disabled):hover {
+  transform: none;
+  box-shadow: var(--shadow-sm);
+}
+.cmp-add-var {
+  color: var(--primary-700);
+  background: var(--primary-50);
+  border-color: var(--primary-100);
+}
+.cmp-add-var:not(:disabled):hover {
+  background: var(--primary-100);
+}
+.cmp-add-secret {
+  color: #c2410c;
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+.cmp-add-secret:not(:disabled):hover {
+  background: #ffedd5;
+}
+
+/* Labeled action selects: stacked, each states its action in the collapsed
+   label ("Sync…" / "Delete…") so the effect is clear at a glance. */
+.cmp-actions-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cmp-select {
+  min-height: 30px;
+  width: 100%;
+  font-size: 0.72rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.cmp-select-delete {
+  color: #b91c1c;
+}
+.dark .cmp-select-delete {
+  color: #f87171 !important;
+}
+
+/* Partial rows: subtle highlight + dot indicator */
+.cmp-row-partial td {
+  background: #fffbeb;
+}
+.cmp-row-partial:hover td,
+.cmp-row-partial:hover td.cmp-key {
+  background: #fef3c7;
+}
+.cmp-row-partial td.cmp-key {
+  background: #fffbeb;
+}
+.cmp-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  vertical-align: middle;
 }
 
 /* Enhanced Form Elements */
@@ -1018,4 +1218,339 @@ button, input, select, textarea, a, .card {
 /* Smooth scrolling for supported browsers */
 html {
   scroll-behavior: smooth;
+}
+
+/* ============================================================
+   AMI THEME OVERRIDES (AM-i-B-V brand)
+   Re-skins the Tailwind CDN blue/indigo/purple utilities used
+   across index.html and app.js into the AMI red palette so the
+   whole UI matches the org brand without rewriting every class.
+   Loaded after Tailwind, so these win by source order.
+   ============================================================ */
+
+/* AMI red scale (aligns with atelier design tokens) */
+:root {
+  --ami-red-50: #fef2f2;
+  --ami-red-100: #fee2e2;
+  --ami-red-200: #fecaca;
+  --ami-red-500: #ec1d24; /* bright brand red */
+  --ami-red-600: #b91c1c; /* UI red */
+  --ami-red-700: #991b1b;
+  --ami-red-800: #7f1d1d;
+  --ami-red-900: #7f1d1d;
+  --ami-ring: rgba(185, 28, 28, 0.25);
+  --ami-ring-soft: rgba(185, 28, 28, 0.15);
+}
+
+/* --- Text --- */
+.text-blue-600,
+.text-purple-600 { color: var(--ami-red-600) !important; }
+.text-blue-700 { color: var(--ami-red-700) !important; }
+.text-blue-800,
+.text-blue-900 { color: var(--ami-red-800) !important; }
+.hover\:text-blue-600:hover { color: var(--ami-red-600) !important; }
+.hover\:text-blue-700:hover { color: var(--ami-red-700) !important; }
+.hover\:text-blue-800:hover { color: var(--ami-red-800) !important; }
+
+/* --- Backgrounds (solid) --- */
+.bg-blue-50 { background-color: var(--ami-red-50) !important; }
+.bg-blue-100 { background-color: var(--ami-red-100) !important; }
+.bg-blue-500 { background-color: var(--ami-red-500) !important; }
+.bg-blue-600 { background-color: var(--ami-red-600) !important; }
+.hover\:bg-blue-50:hover { background-color: var(--ami-red-50) !important; }
+.hover\:bg-blue-100:hover { background-color: var(--ami-red-100) !important; }
+.hover\:bg-blue-700:hover { background-color: var(--ami-red-700) !important; }
+
+/* --- Borders --- */
+.border-blue-200 { border-color: var(--ami-red-200) !important; }
+.border-blue-500 { border-color: var(--ami-red-500) !important; }
+.border-blue-600 { border-color: var(--ami-red-600) !important; }
+
+/* --- Focus rings / borders (forms) --- */
+.focus\:border-blue-500:focus { border-color: var(--ami-red-500) !important; }
+.focus\:ring-blue-200:focus {
+  --tw-ring-color: var(--ami-ring-soft) !important;
+  box-shadow: 0 0 0 2px var(--ami-ring-soft) !important;
+}
+.focus\:ring-blue-500:focus {
+  --tw-ring-color: var(--ami-ring) !important;
+  box-shadow: 0 0 0 2px var(--ami-ring) !important;
+}
+
+/* --- Gradients (from/via/to blue & purple) --- */
+.from-blue-50 { --tw-gradient-from: var(--ami-red-50) !important; }
+.from-blue-100 { --tw-gradient-from: var(--ami-red-100) !important; }
+.from-blue-600 { --tw-gradient-from: var(--ami-red-600) !important; }
+.from-blue-700 { --tw-gradient-from: var(--ami-red-700) !important; }
+.from-purple-100 { --tw-gradient-from: var(--ami-red-100) !important; }
+.from-purple-600 { --tw-gradient-from: var(--ami-red-600) !important; }
+.from-purple-700 { --tw-gradient-from: var(--ami-red-700) !important; }
+.to-blue-50 { --tw-gradient-to: var(--ami-red-50) !important; }
+.to-blue-50\/30 { --tw-gradient-to: rgba(254, 242, 242, 0.3) !important; }
+.to-blue-700 { --tw-gradient-to: var(--ami-red-700) !important; }
+.to-blue-800 { --tw-gradient-to: var(--ami-red-800) !important; }
+.to-indigo-50 { --tw-gradient-to: var(--ami-red-50) !important; }
+.to-indigo-100 { --tw-gradient-to: var(--ami-red-100) !important; }
+.to-pink-100 { --tw-gradient-to: var(--ami-red-100) !important; }
+.to-purple-600 { --tw-gradient-to: var(--ami-red-600) !important; }
+.to-purple-700 { --tw-gradient-to: var(--ami-red-700) !important; }
+.to-purple-800 { --tw-gradient-to: var(--ami-red-800) !important; }
+
+/* --- Gradient hover variants --- */
+.hover\:from-blue-700:hover { --tw-gradient-from: var(--ami-red-700) !important; }
+.hover\:from-purple-700:hover { --tw-gradient-from: var(--ami-red-700) !important; }
+.hover\:to-blue-800:hover { --tw-gradient-to: var(--ami-red-800) !important; }
+.hover\:to-purple-800:hover { --tw-gradient-to: var(--ami-red-800) !important; }
+
+/* Ensure gradient stops recompute the transparent midpoint after override */
+.from-blue-50, .from-blue-100, .from-blue-600, .from-blue-700,
+.from-purple-100, .from-purple-600, .from-purple-700,
+.hover\:from-blue-700:hover, .hover\:from-purple-700:hover {
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to, rgba(255, 255, 255, 0)) !important;
+}
+
+/* Section header bars (Variables/Secrets) — replace the loud tinted
+   gradient with a clean neutral surface + a thin red accent underline,
+   for a more refined look. Targets the first gradient bar inside a card. */
+.card > .bg-gradient-to-r {
+  background: var(--gray-50) !important;
+  border-bottom: 1px solid var(--gray-200) !important;
+  box-shadow: inset 0 2px 0 var(--primary-600);
+}
+
+/* ============================================================
+   DARK THEME (AMI)
+   Activated via `.dark` on <html>. Remaps the light Tailwind
+   surfaces (white/slate/gray) and custom tokens to a dark
+   palette, keeping AMI red as the accent (brightened for
+   contrast per the AMI dark-mode spec).
+   ============================================================ */
+.dark {
+  color-scheme: dark;
+
+  /* Dark surfaces & text (custom tokens) */
+  --gray-50: #12141c;
+  --gray-100: #1a1d29;
+  --gray-200: #262a38;
+  --gray-300: #333849;
+  --gray-400: #6b7280;
+  --gray-500: #9aa3b8;
+  --gray-600: #b7bfd2;
+  --gray-700: #d0d6e6;
+  --gray-800: #e6eaf5;
+  --gray-900: #eef1ff;
+
+  /* AMI red brightened for dark contrast */
+  --primary-50: rgba(255, 61, 68, 0.12);
+  --primary-100: rgba(255, 61, 68, 0.2);
+  --primary-500: #ff3d44;
+  --primary-600: #ff3d44;
+  --primary-700: #ff6b70;
+
+  --ami-red-50: rgba(255, 61, 68, 0.12);
+  --ami-red-100: rgba(255, 61, 68, 0.2);
+  --ami-red-200: rgba(255, 61, 68, 0.32);
+  --ami-red-500: #ff3d44;
+  --ami-red-600: #ff3d44;
+  --ami-red-700: #ff6b70;
+  --ami-red-800: #ff8a8e;
+  --ami-red-900: #ff8a8e;
+  --ami-ring: rgba(255, 61, 68, 0.35);
+  --ami-ring-soft: rgba(255, 61, 68, 0.22);
+}
+
+/* Page background */
+.dark body {
+  background: #0b0d14 !important;
+  color: var(--gray-800);
+}
+
+/* Base elements that hardcode literal white/light backgrounds */
+.dark table { background: #161925; }
+.dark th { background: #1a1d29; color: #d0d6e6; border-bottom-color: #262a38; }
+.dark td { color: #d0d6e6; border-bottom-color: #1f2330; }
+.dark .card { background: #161925; border-color: #262a38; }
+.dark .card:hover { border-color: #333849; }
+.dark .card-header,
+.dark .card-footer { border-color: #1f2330; }
+.dark .card-footer { background: #12141c; }
+.dark .toast { background: #161925; border-color: #262a38; }
+.dark input,
+.dark select,
+.dark textarea { background: #12141c; }
+.dark input:focus,
+.dark select:focus,
+.dark textarea:focus { background: #12141c; }
+.dark .env-picker label { background: #12141c; color: #d0d6e6; border-color: #333849; }
+
+/* Section-header gradient bars (Variables/Secrets) — dark, red accent line */
+.dark .card > .bg-gradient-to-r {
+  background: #12141c !important;
+  border-bottom: 1px solid #262a38 !important;
+  box-shadow: inset 0 2px 0 var(--primary-600);
+}
+
+/* --- Surfaces --- */
+.dark .bg-white,
+.dark .bg-white\/80,
+.dark .focus\:bg-white:focus { background-color: #161925 !important; }
+.dark .bg-slate-50,
+.dark .bg-gray-50 { background-color: #12141c !important; }
+.dark .bg-gray-100 { background-color: #1a1d29 !important; }
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover { background-color: #1f2330 !important; }
+.dark .hover\:bg-gray-200:hover { background-color: #262a38 !important; }
+.dark .bg-gray-600 { background-color: #333849 !important; }
+.dark .hover\:bg-gray-700:hover { background-color: #262a38 !important; }
+/* Skeleton loading placeholders */
+.dark .bg-slate-100 { background-color: #1a1d29 !important; }
+.dark .bg-slate-200 { background-color: #222634 !important; }
+
+/* Gradient surfaces that are light */
+.dark .from-slate-50 { --tw-gradient-from: #12141c !important; }
+.dark .from-slate-900 { --tw-gradient-from: #eef1ff !important; }
+.dark .to-slate-700 { --tw-gradient-to: #b7bfd2 !important; }
+
+/* --- Text --- */
+.dark .text-slate-900,
+.dark .text-gray-900,
+.dark .text-slate-800 { color: #eef1ff !important; }
+.dark .text-slate-700,
+.dark .text-gray-700 { color: #d0d6e6 !important; }
+.dark .text-slate-600,
+.dark .text-gray-600 { color: #b7bfd2 !important; }
+.dark .text-slate-500,
+.dark .text-gray-500 { color: #9aa3b8 !important; }
+.dark .text-slate-400,
+.dark .text-gray-400 { color: #6b7280 !important; }
+.dark .hover\:text-gray-600:hover { color: #d0d6e6 !important; }
+
+/* --- Borders --- */
+.dark .border-slate-100 { border-color: #1f2330 !important; }
+.dark .border-slate-200,
+.dark .border-slate-200\/60 { border-color: #262a38 !important; }
+.dark .border-slate-300,
+.dark .border-gray-300 { border-color: #333849 !important; }
+.dark .hover\:border-slate-300:hover,
+.dark .hover\:border-gray-400:hover { border-color: #444a5e !important; }
+.dark .ring-white { --tw-ring-color: #262a38 !important; }
+
+/* --- Form controls --- */
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: #12141c !important;
+  color: #eef1ff !important;
+  border-color: #333849 !important;
+}
+.dark input::placeholder,
+.dark textarea::placeholder { color: #6b7280 !important; }
+
+/* --- Components using custom tokens --- */
+.dark .toast {
+  background: #161925;
+  border-color: #262a38;
+}
+.dark ::-webkit-scrollbar-track,
+.dark ::-webkit-scrollbar-corner { background: #12141c; }
+.dark ::-webkit-scrollbar-thumb {
+  background: #333849;
+  border-color: #262a38;
+}
+.dark ::-webkit-scrollbar-thumb:hover { background: #444a5e; }
+
+/* --- Compare table --- */
+.dark .cmp-table thead,
+.dark .cmp-table thead.bg-white { background: #1a1d29 !important; }
+.dark .cmp-table th.cmp-key,
+.dark .cmp-table td.cmp-key {
+  background: #161925;
+  box-shadow: 1px 0 0 #262a38;
+}
+.dark .cmp-table thead th.cmp-key { background: #1a1d29; }
+.dark .cmp-table tr:hover td.cmp-key { background: #1f2330; }
+.dark .cmp-table tbody tr:hover td { background: #1b1f2b; }
+.dark .cmp-val {
+  background: #1f2330;
+  color: #d0d6e6;
+}
+.dark .cmp-row-partial td,
+.dark .cmp-row-partial td.cmp-key { background: rgba(245, 158, 11, 0.12) !important; }
+.dark .cmp-row-partial:hover td,
+.dark .cmp-row-partial:hover td.cmp-key { background: rgba(245, 158, 11, 0.2) !important; }
+
+/* --- Repository cards: proper elevated card per repo --- */
+.repo-card {
+  border-color: var(--gray-200) !important;
+  min-height: 148px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
+    0 1px 3px rgba(15, 23, 42, 0.1);
+}
+.repo-card:hover {
+  border-color: var(--primary-500) !important;
+  transform: translateY(-3px);
+  box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.18),
+    0 4px 8px -4px rgba(15, 23, 42, 0.12);
+}
+
+/* Visibility pill */
+.repo-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--gray-600);
+  background: var(--gray-100);
+  border: 1px solid var(--gray-200);
+}
+
+/* Call-to-action that reveals on hover */
+.repo-card-cta {
+  margin-top: auto;
+  color: var(--primary-600);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.repo-card:hover .repo-card-cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Dark mode */
+.dark .repo-card {
+  border-color: #333849 !important;
+  background-color: #1c2030 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.dark .repo-card:hover {
+  border-color: var(--primary-500) !important;
+  background-color: #212636 !important;
+  box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.6);
+}
+.dark .repo-card-badge {
+  color: #aab2c5;
+  background: #262b3b;
+  border-color: #333849;
+}
+
+/* Eye-catching "Vault" wordmark in the header */
+.vault-title {
+  font-size: 1.5rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, #0f172a 0%, #475569 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.dark .vault-title {
+  background: linear-gradient(135deg, #f1f5f9 0%, #94a3b8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
 }
