@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -50,7 +51,17 @@ func startServer() {
 	// Create router
 	router := gin.Default()
 
-	// Serve static files
+	// Serve static files. Send no-cache headers so browsers always revalidate
+	// and pick up updated assets (app.js/style.css) instead of silently reusing
+	// a stale cached copy after a rebuild.
+	router.Use(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/static/") {
+			c.Header("Cache-Control", "no-cache, no-store, must-revalidate")
+			c.Header("Pragma", "no-cache")
+			c.Header("Expires", "0")
+		}
+		c.Next()
+	})
 	router.Static("/static", "./static")
 	router.LoadHTMLGlob("templates/*")
 
