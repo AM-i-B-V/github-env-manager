@@ -597,14 +597,18 @@ class GitHubEnvManager {
       const displayName =
         owner === "AM-i-B-V" ? repo.name : `${owner}/${repo.name}`;
 
+      // Escape untrusted GitHub-sourced values before HTML interpolation.
+      const safeName = this.escapeHtml(displayName);
+      const safeDescription = this.escapeHtml(description);
+
       button.innerHTML = `
         <div class="flex items-center justify-end">
           <span class="repo-card-badge shrink-0">
             <i class="fas ${visIcon} text-[10px]"></i>${visLabel}
           </span>
         </div>
-        <div class="mt-3 text-base font-bold text-slate-900 truncate" title="${displayName}">${displayName}</div>
-        <div class="mt-1 text-xs text-slate-500 line-clamp-2">${description}</div>
+        <div class="mt-3 text-base font-bold text-slate-900 truncate" title="${safeName}">${safeName}</div>
+        <div class="mt-1 text-xs text-slate-500 line-clamp-2">${safeDescription}</div>
         <div class="repo-card-cta mt-3 flex items-center gap-1 text-xs font-medium">
           Manage environments <i class="fas fa-arrow-right text-[10px]"></i>
         </div>
@@ -1392,22 +1396,31 @@ class GitHubEnvManager {
 
   // Per-row actions. Two labeled dropdowns whose collapsed label states the
   // action, and whose options read as full sentences so the effect is clear:
-  //   "Copy to all from <env>"  -> syncFrom(env, key)
-  //   "Delete from <env>"       -> deleteIn(env, key)
+  //   "Copy from <env> to envs missing it" -> syncFrom(env, key)
+  //   "Delete from <env>"                  -> deleteIn(env, key)
+  // syncFrom only copies to environments where the key is absent, so the
+  // option text reflects that "copy-if-missing" behavior.
   renderActionsCell(key) {
+    const dKey = this.escapeHtml(key);
     const syncOptions = this.selectedEnvs
-      .map((env) => `<option value="${env}">Copy to all from ${env}</option>`)
+      .map(
+        (env) =>
+          `<option value="${this.escapeHtml(env)}">Copy from ${this.envDisplayName(env)} to envs missing it</option>`
+      )
       .join("");
     const deleteOptions = this.selectedEnvs
-      .map((env) => `<option value="${env}">Delete from ${env}</option>`)
+      .map(
+        (env) =>
+          `<option value="${this.escapeHtml(env)}">Delete from ${this.envDisplayName(env)}</option>`
+      )
       .join("");
     let cell = '<td class="cmp-actions">';
     cell += '<div class="cmp-actions-row">';
-    cell += `<select onchange="app.syncFrom(this.value, '${key}'); this.selectedIndex=0;" class="cmp-select cmp-select-sync" title="Copy this key's value from one environment to all the others">`;
+    cell += `<select data-action="sync" data-key="${dKey}" class="cmp-select cmp-select-sync" title="Copy this key's value from one environment to any others where it's missing">`;
     cell += '<option value="">↔ Sync…</option>';
     cell += syncOptions;
     cell += "</select>";
-    cell += `<select onchange="app.deleteIn(this.value, '${key}'); this.selectedIndex=0;" class="cmp-select cmp-select-delete" title="Delete this key from an environment">`;
+    cell += `<select data-action="delete" data-key="${dKey}" class="cmp-select cmp-select-delete" title="Delete this key from an environment">`;
     cell += '<option value="">🗑 Delete…</option>';
     cell += deleteOptions;
     cell += "</select>";
@@ -1507,21 +1520,24 @@ class GitHubEnvManager {
 
           html += `<td class="cmp-env">`;
           if (hasVariable) {
-            const safeVal = meta.variables[key].replace(/'/g, "\\'");
             const attrVal = this.escapeHtml(meta.variables[key]);
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
             html += `<div class="cmp-cell">
               <code class="cmp-val" title="${attrVal}">${attrVal}</code>
               <div class="cmp-cell-actions">
-                <button class="cmp-icon-btn" onclick="app.copyToClipboard('${safeVal}')" title="Copy value">
+                <button class="cmp-icon-btn" data-action="copy" data-value="${attrVal}" title="Copy value">
                   <i class="fas fa-copy text-xs"></i>
                 </button>
-                <button class="cmp-icon-btn" onclick="app.editKey('${env}', '${key}', 'variable', '${safeVal}')" title="Edit variable">
+                <button class="cmp-icon-btn" data-action="edit" data-env="${dEnv}" data-key="${dKey}" data-type="variable" data-value="${attrVal}" title="Edit variable">
                   <i class="fas fa-edit text-xs"></i>
                 </button>
               </div>
             </div>`;
           } else {
-            html += `<button class="cmp-add-btn cmp-add-var" onclick="app.addKeyHere('${env}', '${key}')" title="Add ${key} to ${env}">
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
+            html += `<button class="cmp-add-btn cmp-add-var" data-action="add" data-env="${dEnv}" data-key="${dKey}" title="Add ${dKey} to ${this.envDisplayName(env)}">
               <i class="fas fa-plus text-xs mr-1"></i>Add here
             </button>`;
           }
@@ -1583,18 +1599,22 @@ class GitHubEnvManager {
 
           html += `<td class="cmp-env">`;
           if (hasSecret) {
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
             html += `<div class="cmp-cell">
               <span class="cmp-val cmp-secret">
                 <i class="fas fa-eye-slash text-xs mr-1"></i>••••••••
               </span>
               <div class="cmp-cell-actions">
-                <button class="cmp-icon-btn cmp-icon-btn-secret" onclick="app.editKey('${env}', '${key}', 'secret')" title="Edit secret">
+                <button class="cmp-icon-btn cmp-icon-btn-secret" data-action="edit" data-env="${dEnv}" data-key="${dKey}" data-type="secret" title="Edit secret">
                   <i class="fas fa-edit text-xs"></i>
                 </button>
               </div>
             </div>`;
           } else {
-            html += `<button class="cmp-add-btn cmp-add-secret" onclick="app.addKeyHere('${env}', '${key}')" title="Add ${key} to ${env}">
+            const dEnv = this.escapeHtml(env);
+            const dKey = this.escapeHtml(key);
+            html += `<button class="cmp-add-btn cmp-add-secret" data-action="add" data-env="${dEnv}" data-key="${dKey}" title="Add ${dKey} to ${this.envDisplayName(env)}">
               <i class="fas fa-plus text-xs mr-1"></i>Add here
             </button>`;
           }
@@ -1616,6 +1636,12 @@ class GitHubEnvManager {
     html += "</div>";
     compareTable.innerHTML = html;
 
+    // Bind row actions via delegation using data-* attributes. This avoids
+    // building inline onclick handlers from untrusted key/value/env data,
+    // which is unsafe to escape correctly across HTML-attribute and
+    // JS-string contexts (XSS).
+    this.bindCompareTableActions(compareTable);
+
     // Restore scroll positions captured before the re-render.
     compareTable
       .querySelectorAll(".table-container")
@@ -1623,6 +1649,42 @@ class GitHubEnvManager {
         if (savedScrolls[i] != null) el.scrollTop = savedScrolls[i];
       });
     window.scrollTo(window.scrollX, pageScrollY);
+  }
+
+  // Attach delegated click/change handlers for the comparison table. Values
+  // are read from data-* attributes (the browser decodes them back to their
+  // raw form), so no manual escaping of the payload is required here.
+  bindCompareTableActions(compareTable) {
+    // The compareTable element persists across re-renders, so only bind once.
+    if (compareTable.dataset.actionsBound === "1") return;
+    compareTable.dataset.actionsBound = "1";
+
+    compareTable.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn || !compareTable.contains(btn)) return;
+      const { action, env, key, type, value } = btn.dataset;
+      if (action === "copy") {
+        this.copyToClipboard(value);
+      } else if (action === "edit") {
+        this.editKey(env, key, type, value != null ? value : null);
+      } else if (action === "add") {
+        this.addKeyHere(env, key);
+      }
+    });
+
+    compareTable.addEventListener("change", (e) => {
+      const sel = e.target.closest("select[data-action]");
+      if (!sel || !compareTable.contains(sel)) return;
+      const { action, key } = sel.dataset;
+      const value = sel.value;
+      sel.selectedIndex = 0;
+      if (!value) return;
+      if (action === "sync") {
+        this.syncFrom(value, key);
+      } else if (action === "delete") {
+        this.deleteIn(value, key);
+      }
+    });
   }
 
   unionKeys() {

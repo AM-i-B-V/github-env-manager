@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	urlpkg "net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -650,7 +651,7 @@ func getEnvironmentVariables(c *gin.Context) {
 	var allVariables []Variable
 	page := 1
 	for {
-		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/variables?page=%d&per_page=30", owner, repo, env, page)
+		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/variables?page=%d&per_page=30", owner, repo, urlpkg.PathEscape(env), page)
 		req, err := http.NewRequest("GET", url, nil)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create request"})
@@ -707,7 +708,8 @@ func getEnvironmentVariables(c *gin.Context) {
 
 		// Stop when we've collected everything reported by total_count, or when
 		// a page returns no items (guards against an inconsistent total_count).
-		if len(response.Variables) == 0 || len(allVariables) >= response.TotalCount {
+		if len(response.Variables) == 0 ||
+			(response.TotalCount > 0 && len(allVariables) >= response.TotalCount) {
 			break
 		}
 		page++
@@ -734,7 +736,7 @@ func getEnvironmentSecrets(c *gin.Context) {
 	var allSecrets []Secret
 	page := 1
 	for {
-		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/secrets?page=%d&per_page=30", owner, repo, env, page)
+		url := fmt.Sprintf("https://api.github.com/repos/%s/%s/environments/%s/secrets?page=%d&per_page=30", owner, repo, urlpkg.PathEscape(env), page)
 		req, err := http.NewRequest("GET", url, nil)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to create request"})
@@ -789,7 +791,8 @@ func getEnvironmentSecrets(c *gin.Context) {
 
 		// Stop when we've collected everything reported by total_count, or when
 		// a page returns no items (guards against an inconsistent total_count).
-		if len(response.Secrets) == 0 || len(allSecrets) >= response.TotalCount {
+		if len(response.Secrets) == 0 ||
+			(response.TotalCount > 0 && len(allSecrets) >= response.TotalCount) {
 			break
 		}
 		page++
