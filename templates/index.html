@@ -7,7 +7,22 @@
     <title>{{.title}}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- AMI brand fonts: Inter (UI) + JetBrains Mono (code) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link href="/static/css/style.css" rel="stylesheet">
+    <!-- Apply saved theme before paint to avoid a flash of the wrong theme -->
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("theme");
+                var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+                var theme = saved || (prefersDark ? "dark" : "light");
+                if (theme === "dark") document.documentElement.classList.add("dark");
+            } catch (e) { }
+        })();
+    </script>
 </head>
 
 <body class="bg-gradient-to-br from-slate-50 to-blue-50/30 min-h-screen">
@@ -17,15 +32,11 @@
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-4">
                     <div class="flex items-center gap-3">
-                        <div
-                            class="h-10 w-10 rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 text-white flex items-center justify-center font-bold text-sm shadow-lg">
-                            GH
-                        </div>
+                        <img src="/static/img/ami-logo.png" alt="AMI"
+                            class="h-8 w-auto shrink-0" />
+                        <div class="h-8 w-px" style="background-color: rgba(148,163,184,0.4)"></div>
                         <div>
-                            <h1
-                                class="text-lg font-bold bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
-                                GitHub Environment Manager
-                            </h1>
+                            <h1 class="vault-title">Vault</h1>
                             <p class="text-xs text-slate-500 font-medium">Manage variables, secrets & environments</p>
                         </div>
                     </div>
@@ -38,6 +49,11 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-3">
+                    <button id="themeToggle" type="button"
+                        class="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center justify-center"
+                        title="Toggle light / dark theme" aria-label="Toggle light / dark theme">
+                        <i class="fas fa-moon text-sm"></i>
+                    </button>
                     <div id="userInfo"
                         class="hidden flex items-center gap-3 bg-slate-50 rounded-2xl px-4 py-2 border border-slate-200">
                         <img id="userAvatar" class="h-8 w-8 rounded-full ring-2 ring-white shadow-sm" src=""
@@ -62,9 +78,14 @@
 
     <!-- Main Container -->
     <main class="max-w-9xl mx-auto px-6 py-6">
-        <!-- Enhanced Context Cards -->
-        <div class="mb-8">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <!-- Enhanced Context Cards (shown only once a repo is selected) -->
+        <div id="contextCards" class="mb-8 hidden">
+            <button id="backToReposBtn"
+                class="inline-flex items-center gap-2 mb-4 -ml-1 px-2 py-1 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-all">
+                <i class="fas fa-arrow-left text-xs"></i>
+                Back to repositories
+            </button>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <!-- Repository Card -->
                 <div
                     class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow">
@@ -138,47 +159,14 @@
                         </div>
                     </div>
                 </div>
-
-                <!-- Quick Actions Card -->
-                <div
-                    class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-                    <div class="flex items-start justify-between">
-                        <div class="flex-1">
-                            <div class="flex items-center gap-2 mb-2">
-                                <i class="fas fa-bolt text-slate-400 text-sm"></i>
-                                <span class="text-xs font-medium text-slate-500 uppercase tracking-wide">Quick
-                                    Actions</span>
-                            </div>
-                            <div class="text-base font-semibold text-slate-900">
-                                <div class="space-y-2">
-                                    <button onclick="app.selectAllEnvironments()"
-                                        class="w-full text-left px-3 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-sm">
-                                        <i class="fas fa-check-double mr-2"></i>Select All Environments
-                                    </button>
-                                    <button onclick="app.refreshMeta()"
-                                        class="w-full text-left px-3 py-2 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 transition-colors text-sm">
-                                        <i class="fas fa-sync-alt mr-2"></i>Refresh Data
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="text-xs text-slate-500 mt-2">
-                                Common actions
-                            </div>
-                        </div>
-                        <div
-                            class="h-10 w-10 rounded-xl bg-gradient-to-br from-yellow-100 to-orange-100 flex items-center justify-center">
-                            <i class="fas fa-bolt text-yellow-600 text-sm"></i>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
 
         <!-- Main Content Area -->
         <div id="mainContent" class="hidden space-y-8">
             <!-- Environment Comparison Section -->
-            <section class="grid grid-cols-1 xl:grid-cols-4 gap-6">
-                <div class="xl:col-span-3">
+            <section>
+                <div class="w-full">
                     <div
                         class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
                         <!-- Section Header -->
@@ -192,6 +180,16 @@
                                     <p class="text-sm text-slate-500 mt-1">Compare and manage across environments</p>
                                 </div>
                                 <div class="flex items-center gap-3">
+                                    <button id="openAddKeyBtn"
+                                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-green-600 to-green-700 text-white hover:from-green-700 hover:to-green-800 shadow-sm hover:shadow-md transition-all">
+                                        <i class="fas fa-plus text-xs"></i>
+                                        Add New
+                                    </button>
+                                    <button id="openExportImportBtn"
+                                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 transition-all">
+                                        <i class="fas fa-exchange-alt text-xs"></i>
+                                        Export / Import
+                                    </button>
                                     <button id="refreshBtn"
                                         class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 transition-all">
                                         <i class="fas fa-sync-alt text-xs"></i>
@@ -232,17 +230,19 @@
                     </div>
                 </div>
 
-                <div class="xl:col-span-1 space-y-6">
-                    <!-- Add New Key Panel -->
-                    <div
-                        class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                        <div class="border-b border-slate-100 p-6 pb-4">
-                            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fas fa-plus-circle text-green-600"></i>
-                                Add New Variable/Secret
-                            </h3>
-                            <p class="text-sm text-slate-500 mt-1">Create new environment variables or secrets</p>
-                        </div>
+                <!-- Add New Variable/Secret Modal -->
+                <div id="addKeyModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+                    <div class="flex items-start justify-center min-h-screen p-4 py-10">
+                        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
+                            <div class="flex items-center justify-between border-b border-slate-100 p-6 pb-4">
+                                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fas fa-plus-circle text-green-600"></i>
+                                    Add New Variable/Secret
+                                </h3>
+                                <button class="text-gray-400 hover:text-gray-600" onclick="closeAddKeyModal()">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
                         <div class="p-6 pt-4">
                             <form id="addKeyForm" class="space-y-4">
                                 <div class="space-y-4">
@@ -282,18 +282,23 @@
                                 </button>
                             </form>
                         </div>
-                    </div>
-
-                    <!-- Export & Import Panel -->
-                    <div
-                        class="bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-                        <div class="border-b border-slate-100 p-6 pb-4">
-                            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-                                <i class="fas fa-exchange-alt text-blue-600"></i>
-                                Export & Import
-                            </h3>
-                            <p class="text-sm text-slate-500 mt-1">Manage environment variables in bulk</p>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Export & Import Modal -->
+                <div id="exportImportModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 hidden z-50">
+                    <div class="flex items-start justify-center min-h-screen p-4 py-10">
+                        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[85vh] overflow-y-auto">
+                            <div class="flex items-center justify-between border-b border-slate-100 p-6 pb-4">
+                                <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                                    <i class="fas fa-exchange-alt text-blue-600"></i>
+                                    Export & Import
+                                </h3>
+                                <button class="text-gray-400 hover:text-gray-600" onclick="closeExportImportModal()">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>
                         <div class="p-6 pt-4">
                             <div class="space-y-6">
                                 <!-- Export Section -->
@@ -373,6 +378,7 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -485,10 +491,12 @@
                     <input type="text" id="repoSearch" placeholder="Search repositories by name or organization..."
                         class="w-full rounded-xl border-slate-300 pl-11 pr-4 py-3 text-sm bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all">
                 </div>
+                <div id="repoMeta"></div>
                 <div id="repoList"
-                    class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
+                    class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                     <!-- Repository list will be populated here -->
                 </div>
+                <div id="repoPagination"></div>
             </div>
         </section>
 
