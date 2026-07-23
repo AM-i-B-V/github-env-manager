@@ -14,6 +14,9 @@ class GitHubEnvManager {
     this.importTargets = [];
     this.importPreview = {};
     this.activeScopeTab = "repo"; // 'repo' | 'org'
+    // Ref-count concurrent loads so overlapping showLoading(true)/false calls
+    // can't leave the full-screen overlay stuck (which would block clicks).
+    this.loadingCount = 0;
 
     this.init();
   }
@@ -763,6 +766,10 @@ class GitHubEnvManager {
 
     this.updateContext();
     this.showRepositorySection();
+
+    // Defensively clear any in-flight loading overlay so it can never block
+    // clicking another repository after navigating back.
+    this.hideLoadingOverlay();
 
     // Bring the repository picker back into view.
     const repoPicker = document.getElementById("repoPicker");
@@ -2279,11 +2286,29 @@ class GitHubEnvManager {
 
   showLoading(show) {
     const spinner = document.getElementById("loadingSpinner");
+    if (!spinner) return;
+
+    // Ref-counted so nested/overlapping async loads each balance their own
+    // true/false, and the overlay only hides once every load has finished.
     if (show) {
+      this.loadingCount++;
+    } else {
+      this.loadingCount = Math.max(0, this.loadingCount - 1);
+    }
+
+    if (this.loadingCount > 0) {
       spinner.classList.remove("hidden");
     } else {
       spinner.classList.add("hidden");
     }
+  }
+
+  // Force-clear the loading overlay regardless of the ref count. Used when
+  // navigating so a stray in-flight load can never leave the screen blocked.
+  hideLoadingOverlay() {
+    this.loadingCount = 0;
+    const spinner = document.getElementById("loadingSpinner");
+    if (spinner) spinner.classList.add("hidden");
   }
 
   showToast(message, type = "info") {
